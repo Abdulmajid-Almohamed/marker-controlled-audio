@@ -1,39 +1,97 @@
-Project Description:
-This project is a C++ application that uses a camera to detect and recognize a custom marker. The marker is used to control sound through its distance from the camera and its rotation.
-Moving the marker closer to the camera increases the pitch, while moving it further away decreases the pitch. Rotating the marker changes the volume. The sound stops when the marker is no longer detected.
+# Marker-Controlled Audio
 
-System Requirements:
-The project has been built and tested on macOS (Apple Silicon) using Apple Clang 17.0.0 and on Windows 11 using MSVC (Microsoft Visual C++).
-The project uses C++17 and requires CMake 3.16 or newer.
+A C++ application that uses a camera and a printed marker to control sound. Moving the marker closer raises the pitch, moving it away lowers it, and rotating it changes the volume. The sound stops when the marker disappears or the input is invalid.
 
-Required Libraries:
-The project uses the following libraries:
- OpenCV 5.0.0 for camera input, marker detection, recognition and pose estimation.
- SFML 3.0.2 for sound generation and playback.
+Built as a university group project using OpenCV and SFML.
 
- Build and Run:
-Open a terminal in the project folder and run the following commands:
-1. Configure the project: cmake -S . -B build
-2. Build the project:     cmake --build build
-3. Run the application:   ./build/camera_grab
-On Windows 11 with MSVC, the executable is normally located at:
-build/Debug/camera_grab.exe
+## How it works
 
-How to Test the Application:
-After starting the program, show the marker in front of the camera.
-1. Move the marker closer to the camera to increase the pitch.
-2. Move the marker further away to decrease the pitch.
-3. Rotate the marker clockwise to increase the volume.
-4. Rotate the marker counterclockwise to decrease the volume.
-5. Remove the marker from the camera view to stop the sound.
-Press Esc to close the program.
+```text
+Camera -> marker detection -> marker recognition -> position estimate -> audio
+```
 
-Camera Requirements:
-The application uses a camera to detect the marker. We have tested it with the built-in cameras on MacBook and HP laptops, as well as phone cameras connected to a Mac. The program uses camera index 0 by default.
+OpenCV finds square candidates in each camera frame and checks them against the marker pattern. The recognised corners and camera calibration are passed to `solvePnP` to estimate the marker's 3D position. The app uses that distance for pitch and the rotation reported by the recogniser for volume.
 
-Camera Calibration:
-The camera calibration values are stored in CameraCalibration.cpp. These values are used by PoseEstimator to calculate the marker’s position and distance from the camera.
+SFML plays a generated 440 Hz tone. Its pitch is mapped to a working distance of 0.2 to 1.0 metres. Changes in rotation adjust the volume, which is limited to 40%.
 
-The marker image is available in resources/marker.png. The marker size is set to 0.043 meters (4.3 cm) in main.cpp. This size is used by PoseEstimator to calculate the distance between the camera and the marker.
+## Built with
 
+- C++17
+- OpenCV 5.0.0
+- SFML 3.0.2
+- CMake and CTest
 
+## Setup
+
+You need a working camera, a printed copy of [the marker](resources/marker.png), CMake 3.16 or later, OpenCV and SFML 3.
+
+Print the marker at the physical size used by the program: **4.3 cm per side**. The size is set by `markerSize` in `src/main.cpp` and affects the distance estimate.
+
+Install the libraries and make sure CMake can find them. From the project root:
+
+```bash
+cmake -S . -B build
+cmake --build build
+./build/camera_grab
+```
+
+For a Visual Studio build on Windows:
+
+```powershell
+cmake -S . -B build
+cmake --build build --config Debug
+.\build\Debug\camera_grab.exe
+```
+
+If CMake cannot find a library, set `CMAKE_PREFIX_PATH` to its installation directory when configuring the project. OpenCV 5 builds use the compatibility include already configured in `CMakeLists.txt`.
+
+## Using the app
+
+The app opens camera index `0`. Allow camera access if your operating system asks for it.
+
+1. Hold the printed marker in view of the camera.
+2. Move it closer or farther away to change pitch.
+3. Rotate it clockwise or counterclockwise to change volume.
+4. Remove it from view to stop playback.
+5. Press **Esc** to close the app.
+
+The debug windows show the detected square and the recognised marker pattern.
+
+## Project structure
+
+```text
+src/
+  CameraInput.*         Camera access and frame capture
+  CameraCalibration.*   Camera matrix and distortion coefficients
+  MarkerDetector.*      Square candidate detection
+  MarkerRecognizer.*    Pattern matching and rotation
+  PoseEstimator.*       3D position and distance
+  AudioControlInput.hpp Values passed to the audio controller
+  AudioController.*     Tone generation, playback and input checks
+  main.cpp              Connects the components
+tests/                  Audio tests
+docs/                   Course notes and test evidence
+resources/              Marker image and sample videos
+```
+
+## Tests
+
+Run the registered audio tests after building:
+
+```bash
+ctest --test-dir build --output-on-failure
+```
+
+For a Visual Studio build, add `-C Debug`.
+
+The tests check why playback stops when the marker is missing or the distance or rotation is invalid. They also check that playback resumes when valid input returns.
+
+The current copy builds on macOS with Apple Clang 21, OpenCV 5.0.0 and SFML 3.0.2, and the registered audio test passes. The build reports four warnings about deprecated OpenCV matrix initialisation calls. Camera tracking and the latest corner-ordering change have not been retested with a physical marker as part of this check.
+
+## Limitations
+
+The included calibration is for a MacBook Air 2022 camera. Other cameras or image resolutions may need new calibration values in `src/CameraCalibration.cpp`.
+
+Lighting, motion and the marker's angle can affect recognition. If tracking is lost, the sound stops. Distance estimates depend on both camera calibration and the printed marker size.
+
+The original component notes and contribution records are kept in [COMPONENTS.md](COMPONENTS.md) and [CONTRIBUTIONS.md](CONTRIBUTIONS.md). Source and asset details are in [CREDITS.md](CREDITS.md).
